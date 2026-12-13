@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamelan Kotekan 交織節奏產生器｜甘美朗互鎖圖案</title>
+<style>
+:root{--bg:#14161c;--card:#1f232e;--card2:#292f3d;--ink:#eef0e6;--mut:#a9b0a0;--acc:#e0a83c;--polos:#4db6a4;--sangsih:#e06c9a;--line:#3a4152}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.55}
+header{padding:20px 16px 8px;max-width:980px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--mut);font-size:.92rem;margin:0}
+main{max-width:980px;margin:0 auto;padding:10px 16px 30px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{font-size:1.1rem;margin:0 0 8px}
+.chip,.btn{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.93rem;cursor:pointer;min-height:40px}
+.chip.on{background:var(--acc);color:#241a0c;font-weight:700;border-color:var(--acc)}
+.btn.primary{background:var(--acc);color:#241a0c;font-weight:700;border-color:var(--acc)}
+.btn.on{background:var(--polos);color:#0c2420;font-weight:700;border-color:var(--polos)}
+.chips,.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-size:.9rem;color:var(--mut)}
+select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px;min-height:40px}
+input[type=range]{accent-color:var(--acc)}
+.gridwrap{overflow-x:auto;padding-bottom:6px}
+table.grid{border-collapse:separate;border-spacing:2px;font-size:.8rem}
+table.grid th{color:var(--mut);font-weight:600;text-align:right;padding-right:8px;white-space:nowrap;position:sticky;left:0;background:var(--card)}
+td.cell{width:26px;min-width:26px;height:30px;text-align:center;border-radius:5px;background:#171a21;color:#5c6474;border:1px solid #262b36}
+td.cell.polos{background:rgba(77,182,164,.28);color:#bff0e4;border-color:var(--polos);font-weight:700}
+td.cell.sangsih{background:rgba(224,108,154,.25);color:#ffd3e4;border-color:var(--sangsih);font-weight:700}
+td.cell.both{background:rgba(224,168,60,.4);color:#ffe9bd;border-color:var(--acc);font-weight:700}
+td.cell.pokok{background:rgba(224,168,60,.18);color:#ffe9bd;border-color:#6b5626;font-weight:700;cursor:pointer}
+td.cell.beat{border-left:2px solid #4a5268}
+td.cell.now{outline:2px solid #fff;outline-offset:-2px}
+.legend{font-size:.88rem;color:var(--mut)}
+.legend b.p{color:var(--polos)}.legend b.s{color:var(--sangsih)}.legend b.k{color:var(--acc)}
+.stats{font-size:.92rem;color:var(--mut)}
+.stats b{color:var(--ink)}
+footer{max-width:980px;margin:0 auto;padding:0 16px 34px;color:var(--mut);font-size:.82rem}
+.notice{background:#3a2a18;border:1px solid var(--acc);border-radius:10px;padding:8px 12px;font-size:.9rem;display:none}
+@media(min-width:700px){h1{font-size:1.9rem}td.cell{width:30px;min-width:30px}}
+</style>
+</head>
+<body>
+<header>
+<h1>🔔 Gamelan Kotekan 交織節奏產生器</h1>
+<p class="sub">峇里島甘美朗的 kotekan 互鎖技法：兩位演奏者（polos 與 sangsih）各彈一半音符，交織成一條快速連續的旋律。給定核心旋律 pokok，即可產生 telu（三連）／empat（四連）交織圖案。</p>
+</header>
+<main>
+<section class="card">
+<h2>預設圖案</h2>
+<div class="chips" id="presets"></div>
+</section>
+
+<section class="card">
+<div class="controls">
+<label>調律 <select id="tuningSel">
+<option value="pelog">Pelog 七聲（近似）</option>
+<option value="slendro">Slendro 五聲（近似）</option>
+</select></label>
+<label>細分 <select id="subSel">
+<option value="2">2（簡單交織）</option>
+<option value="3">3 · Kotekan Telu</option>
+<option value="4" selected>4 · Kotekan Empat</option>
+</select></label>
+<label>風格 <select id="styleSel">
+<option value="oscillate">環繞疊奏（圍繞 pokok 上下）</option>
+<option value="approach">趨近下音（逐步走向下一 pokok）</option>
+</select></label>
+</div>
+<div class="controls" style="margin-top:10px">
+<button class="btn" id="unisonBtn" aria-pressed="false">拍點齊奏（受控碰撞）</button>
+<button class="btn" id="swapBtn" aria-pressed="false">相位交換 Polos⇄Sangsih</button>
+<button class="btn" id="gongBtn" aria-pressed="true">週期 Gong</button>
+<button class="btn" id="pokokBtn" aria-pressed="true">Pokok 低八度</button>
+</div>
+<div class="controls" style="margin-top:10px">
+<button class="btn" id="randomBtn">🎲 隨機 Pokok</button>
+<button class="btn" id="clearBtn">清除</button>
+<span class="legend">點按下方 <b class="k">Pokok</b> 列的格子可循環切換音級／休止。</span>
+</div>
+</section>
+
+<section class="card">
+<h2>交織圖案</h2>
+<p class="legend"><b class="k">Pokok</b> 核心旋律（每拍一音）　<b class="p">Polos</b> 基本部　<b class="s">Sangsih</b> 對應部　<b>合成</b> 兩部疊加的結果（金色 = 兩部同時擊奏）</p>
+<div class="gridwrap"><table class="grid" id="grid"></table></div>
+<p class="stats" id="stats"></p>
+</section>
+
+<section class="card">
+<div class="controls">
+<button class="btn primary" id="playBtn">▶ 播放</button>
+<label>速度（pokok 拍/分）<input type="range" id="tempo" min="40" max="180" value="96"> <span id="tempoVal">96</span></label>
+<button class="btn on" id="mutePolos" aria-pressed="true">Polos 聲</button>
+<button class="btn on" id="muteSangsih" aria-pressed="true">Sangsih 聲</button>
+</div>
+<p class="notice" id="audioNotice">⚠️ 此瀏覽器無法使用 WebAudio，僅能瀏覽圖案、無法播放聲音。</p>
+</section>
+
+<section class="card">
+<h2>什麼是 Kotekan？</h2>
+<p>在峇里島甘美朗（gamelan gong kebyar 等）中，kotekan 是兩位金屬琴演奏者互鎖（interlocking）的技巧：<b>polos</b> 彈奏基本圖案、<b>sangsih</b> 填補空隙，單獨聽任一部都稀疏跳躍，合起來卻是一條速度加倍、連續不斷的旋律線。Kotekan telu 以三連音細分、kotekan empat 以四連音細分每一拍。本頁的產生器保證：在嚴格模式下，兩部永不同時擊奏，且每個細分位置恰好被一部填滿；開啟「拍點齊奏」則允許兩部在每拍起點同時擊奏 pokok 音（受控碰撞）。</p>
+</section>
+</main>
+<footer>
+<p><b>免責聲明：</b>本站為非營利教育用途。Slendro／pelog 調律因樂團而異（每套甘美朗都有自己的調音），本站 cents 數值僅為常見近似值；合成金屬琴音色並非真實樂器，產生圖案為教學簡化，不代表峇里島或爪哇傳統的權威詮釋。</p>
+</footer>
+
+<script>
+"use strict";
+/* ---------- tuning (approximate cents; real gamelan tuning varies per ensemble) ---------- */
+var TUNINGS={
+ slendro:{name:"Slendro",cents:[0,231,474,715,952],labels:["1","2","3","5","6"]},
+ pelog:{name:"Pelog",cents:[0,120,270,520,670,785,950],labels:["1","2","3","4","5","6","7"]}
+};
+var BASE_HZ=293.66; // arbitrary reference for degree 1
+function stepToCents(tuning,step){
+  var t=TUNINGS[tuning],L=t.cents.length;
+  var oct=Math.floor(step/L),idx=((step%L)+L)%L;
+  return oct*1200+t.cents[idx];
+}
+function stepToFreq(tuning,step){return BASE_HZ*Math.pow(2,stepToCents(tuning,step)/1200);}
+function cipherLabel(tuning,step){
+  if(step===null||step===undefined)return "·";
+  var t=TUNINGS[tuning],L=t.labels.length;
+  var oct=Math.floor(step/L),idx=((step%L)+L)%L;
+  return t.labels[idx]+(oct>0?"̇".repeat(oct):oct<0?"̣".repeat(-oct):"");
+}
+function parsePokok(tuning,str){
+  var t=TUNINGS[tuning];
+  return str.trim().split(/\s+/).map(function(tok){
+    if(tok==="."||tok==="-")return null;
+    var oct=0;
+    while(tok.endsWith("'")){oct++;tok=tok.slice(0,-1);}
+    while(tok.endsWith(",")){oct--;tok=tok.slice(0,-1);}
+    var idx=t.labels.indexOf(tok);
+    if(idx<0)throw new Error("unknown cipher "+tok+" for "+tuning);
+    return idx+oct*t.labels.length;
+  });
+}
+/* ---------- kotekan generation ----------
+   pokok: array of scale steps (int) or null (rest), one per beat.
+   opts: {sub:2|3|4, style:'oscillate'|'approach', unison:bool, swap:bool}
+   Returns {polos, sangsih, combined} arrays of length beats*sub;
+   each entry is a step or null. combined[i] = {step, who:'polos'|'sangsih'|'both'} or null.
+   Strict mode invariant: at every subdivision of a non-rest beat exactly one part hits;
+   the beat-start subdivision always states the pokok note (polos, or sangsih if swapped). */
+function combinedLine(pokok,opts){
+  var sub=opts.sub,line=[];
+  for(var b=0;b<pokok.length;b++){
+    var p=pokok[b];
+    if(p===null||p===undefined){for(var k0=0;k0<sub;k0++)line.push(null);continue;}
+    var q=p;
+    for(var j=b+1;j<pokok.length;j++){if(pokok[j]!==null&&pokok[j]!==undefined){q=pokok[j];break;}}
+    for(var k=0;k<sub;k++){
+      var s;
+      if(opts.style==="approach"){
+        s=p+Math.round((q-p)*k/sub);
+      }else{ // oscillate around pokok
+        if(sub===2)s=[p,p+1][k];
+        else if(sub===3)s=[p,p+1,p-1][k];
+        else s=[p,p+1,p,p-1][k];
+      }
+      line.push(s);
+    }
+  }
+  return line;
+}
+function generateKotekan(pokok,opts){
+  opts=opts||{};
+  var sub=opts.sub||4,style=opts.style||"oscillate",unison=!!opts.unison,swap=!!opts.swap;
+  var line=combinedLine(pokok,{sub:sub,style:style});
+  var polos=[],sangsih=[],combined=[];
+  for(var i=0;i<line.length;i++){
+    var k=i%sub,s=line[i];
+    var polosHit=null,sangsihHit=null;
+    if(s!==null){
+      var polosTurn=(k%2===0)!==swap;
+      if(polosTurn)polosHit=s;else sangsihHit=s;
+      if(unison&&k===0){polosHit=s;sangsihHit=s;}
+    }
+    polos.push(polosHit);sangsih.push(sangsihHit);
+    combined.push(s===null?null:{step:s,who:(polosHit!==null&&sangsihHit!==null)?"both":(polosHit!==null?"polos":"sangsih")});
+  }
+  return{polos:polos,sangsih:sangsih,combined:combined,sub:sub,style:style,unison:unison,swap:swap};
+}
+function analyzeInterlock(pokok,gen){
+  var collisions=0,collisionAtBeatStart=0,gaps=0,hits=0;
+  for(var i=0;i<gen.combined.length;i++){
+    var beat=Math.floor(i/gen.sub),k=i%gen.sub;
+    var both=gen.polos[i]!==null&&gen.sangsih[i]!==null;
+    if(both){collisions++;if(k===0)collisionAtBeatStart++;}
+    if(pokok[beat]!==null&&pokok[beat]!==undefined){
+      if(gen.combined[i]===null)gaps++;else hits++;
+    }
+  }
+  return{collisions:collisions,collisionAtBeatStart:collisionAtBeatStart,gaps:gaps,hits:hits,
+    subdivisions:gen.combined.length};
+}
+var PRESETS=[
+ {id:"pelog-classic",name:"Pelog 經典循環",tuning:"pelog",sub:4,style:"oscillate",
+  pokok:"6 5 6 7 6 5 3 2 3 5 6 5 3 2 3 1"},
+ {id:"slendro-bright",name:"Slendro 輕快",tuning:"slendro",sub:4,style:"oscillate",
+  pokok:"5 6 5 3 2 3 5 6 5 3 2 1 2 3 2 1"},
+ {id:"telu",name:"Telu 三連交織",tuning:"pelog",sub:3,style:"oscillate",
+  pokok:"3 5 6 5 3 2 3 5 6 7 6 5 3 2 3 1"},
+ {id:"approach",name:"趨近下音（Pelog）",tuning:"pelog",sub:4,style:"approach",
+  pokok:"1 3 5 6 7 6 5 3 2 3 5 6 5 3 2 1"},
+ {id:"gong-rest",name:"靜謐 Gong 結尾",tuning:"slendro",sub:4,style:"oscillate",
+  pokok:"3 . 2 . 3 5 . 6 5 . 3 . 2 3 2 1"}
+];
+function randomPokok(tuning,beats,rng){
+  rng=rng||Math.random;
+  var L=TUNINGS[tuning].labels.length,out=[],cur=Math.floor(rng()*L);
+  for(var i=0;i<beats;i++){
+    if(i===beats-1){out.push(0);break;} // resolve to degree 1
+    if(rng()<0.08){out.push(null);continue;}
+    cur=Math.max(0,Math.min(L-1,cur+[-2,-1,-1,0,1,1,2][Math.floor(rng()*7)]));
+    out.push(cur);
+  }
+  return out;
+}
+
+/* ---------- state & audio ---------- */
+var state={tuning:"pelog",sub:4,style:"oscillate",unison:false,swap:false,
+  gong:true,pokokLow:true,bpm:96,playing:false,muted:{polos:false,sangsih:false},
+  pokok:parsePokok("pelog",PRESETS[0].pokok),presetId:PRESETS[0].id};
+var actx=null,master=null,playTimer=null,playPos=0;
+function ensureAudio(){
+  if(actx)return true;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){document.getElementById("audioNotice").style.display="block";return false;}
+  try{actx=new AC();master=actx.createGain();master.gain.value=0.85;master.connect(actx.destination);}
+  catch(e){document.getElementById("audioNotice").style.display="block";return false;}
+  return true;
+}
+function metallophone(freq,when,vol,dur){
+  if(!actx)return;
+  var t=when||actx.currentTime;
+  var g=actx.createGain();g.connect(master);
+  g.gain.setValueAtTime(vol||0.3,t);
+  g.gain.exponentialRampToValueAtTime(0.0008,t+(dur||1.6));
+  // inharmonic partials, gangsa-like
+  [[1,1],[2.76,0.55],[5.4,0.28],[8.9,0.1]].forEach(function(p){
+    var o=actx.createOscillator();o.type="sine";o.frequency.value=freq*p[0];
+    var og=actx.createGain();og.gain.value=p[1];
+    o.connect(og);og.connect(g);o.start(t);o.stop(t+(dur||1.6)+0.05);
+  });
+}
+function gong(when){
+  if(!actx)return;
+  var t=when||actx.currentTime;
+  [98,147.5,196,261].forEach(function(f,i){
+    var o=actx.createOscillator();o.type="sine";o.frequency.value=f;
+    var g=actx.createGain();g.connect(master);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(0.22/(i+1),t+0.08);
+    g.gain.exponentialRampToValueAtTime(0.0008,t+4.5);
+    o.connect(g);o.start(t);o.stop(t+4.6);
+  });
+}
+function currentGen(){return generateKotekan(state.pokok,state);}
+function stepMs(){return 60000/state.bpm/state.sub;}
+function playStep(i){
+  var gen=currentGen(),n=gen.combined.length;
+  var idx=((i%n)+n)%n,beat=Math.floor(idx/state.sub),k=idx%state.sub;
+  if(actx){
+    var t=actx.currentTime;
+    if(gen.polos[idx]!==null&&!state.muted.polos)
+      metallophone(stepToFreq(state.tuning,gen.polos[idx]),t,0.3);
+    if(gen.sangsih[idx]!==null&&!state.muted.sangsih)
+      metallophone(stepToFreq(state.tuning,gen.sangsih[idx]),t,0.3);
+    if(k===0&&state.pokokLow&&state.pokok[beat]!==null)
+      metallophone(stepToFreq(state.tuning,state.pokok[beat]-TUNINGS[state.tuning].labels.length),t,0.18,2.2);
+    if(idx===0&&state.gong)gong(t);
+  }
+  document.querySelectorAll("td.cell.now").forEach(function(c){c.classList.remove("now");});
+  document.querySelectorAll('td.cell[data-col="'+idx+'"]').forEach(function(c){c.classList.add("now");});
+}
+function setPlaying(on){
+  state.playing=on;
+  document.getElementById("playBtn").textContent=on?"⏸ 停止":"▶ 播放";
+  if(playTimer){clearInterval(playTimer);playTimer=null;}
+  if(!on){
+    document.querySelectorAll("td.cell.now").forEach(function(c){c.classList.remove("now");});
+    return true;
+  }
+  var hasAudio=ensureAudio();
+  if(hasAudio&&actx.resume)actx.resume();
+  playPos=0;playStep(playPos++);
+  playTimer=setInterval(function(){playStep(playPos++);},stepMs());
+  return hasAudio;
+}
+
+/* ---------- rendering ---------- */
+function el(id){return document.getElementById(id);}
+function renderPresets(){
+  el("presets").innerHTML=PRESETS.map(function(p){
+    return '<button class="chip'+(p.id===state.presetId?" on":"")+'" data-id="'+p.id+'">'+p.name+"</button>";
+  }).join("");
+  el("presets").querySelectorAll(".chip").forEach(function(b){
+    b.onclick=function(){loadPreset(b.getAttribute("data-id"));};
+  });
+}
+function render(){
+  renderPresets();
+  el("tuningSel").value=state.tuning;
+  el("subSel").value=String(state.sub);
+  el("styleSel").value=state.style;
+  [["unisonBtn",state.unison],["swapBtn",state.swap],["gongBtn",state.gong],["pokokBtn",state.pokokLow],
+   ["mutePolos",!state.muted.polos],["muteSangsih",!state.muted.sangsih]].forEach(function(p){
+    el(p[0]).classList.toggle("on",p[1]);el(p[0]).setAttribute("aria-pressed",p[1]?"true":"false");
+  });
+  var gen=currentGen(),beats=state.pokok.length,sub=state.sub;
+  var html="<tr><th>Pokok</th>";
+  for(var b=0;b<beats;b++){
+    html+='<td class="cell pokok beat" colspan="'+sub+'" data-beat="'+b+'" title="點按切換音級">'+
+      (state.pokok[b]===null?"· 休止":cipherLabel(state.tuning,state.pokok[b]))+"</td>";
+  }
+  html+="</tr>";
+  [["Polos","polos"],["Sangsih","sangsih"]].forEach(function(row){
+    html+="<tr><th>"+row[0]+"</th>";
+    gen[row[1]].forEach(function(s,i){
+      html+='<td class="cell'+(s!==null?" "+row[1]:"")+(i%sub===0?" beat":"")+'" data-col="'+i+'">'+
+        cipherLabel(state.tuning,s)+"</td>";
+    });
+    html+="</tr>";
+  });
+  html+="<tr><th>合成</th>";
+  gen.combined.forEach(function(c,i){
+    html+='<td class="cell'+(c?" "+c.who:"")+(i%sub===0?" beat":"")+'" data-col="'+i+'">'+
+      (c?cipherLabel(state.tuning,c.step):"·")+"</td>";
+  });
+  html+="</tr>";
+  el("grid").innerHTML=html;
+  el("grid").querySelectorAll("td.pokok").forEach(function(cell){
+    cell.onclick=function(){cyclePokok(parseInt(cell.getAttribute("data-beat"),10));};
+  });
+  var a=analyzeInterlock(state.pokok,gen);
+  el("stats").innerHTML="每週期 <b>"+beats+"</b> 拍 × <b>"+sub+"</b> 細分 = <b>"+a.subdivisions+
+    "</b> 個位置；合成擊奏 <b>"+a.hits+"</b> 次、空缺 <b>"+a.gaps+"</b>、兩部碰撞 <b>"+a.collisions+"</b> 次"+
+    (state.unison?"（皆在拍點，屬受控齊奏）":"（嚴格互鎖）")+
+    "。調律 "+TUNINGS[state.tuning].name+" 近似 cents："+TUNINGS[state.tuning].cents.join(", ")+"。";
+}
+function cyclePokok(beat){
+  var L=TUNINGS[state.tuning].labels.length,cur=state.pokok[beat];
+  state.pokok[beat]=(cur===null)?0:(cur+1>=L?null:cur+1);
+  state.presetId=null;render();
+  return state.pokok[beat];
+}
+function loadPreset(id){
+  for(var i=0;i<PRESETS.length;i++){
+    if(PRESETS[i].id===id){
+      var p=PRESETS[i];
+      state.tuning=p.tuning;state.sub=p.sub;state.style=p.style;
+      state.pokok=parsePokok(p.tuning,p.pokok);state.presetId=id;
+      render();return true;
+    }
+  }
+  return false;
+}
+function setTuning(tuning){
+  // remap pokok steps proportionally into the new scale length
+  var oldL=TUNINGS[state.tuning].labels.length,newL=TUNINGS[tuning].labels.length;
+  state.pokok=state.pokok.map(function(s){
+    return s===null?null:Math.round(s*(newL-1)/Math.max(1,oldL-1));
+  });
+  state.tuning=tuning;state.presetId=null;render();
+}
+el("tuningSel").onchange=function(){setTuning(this.value);};
+el("subSel").onchange=function(){state.sub=parseInt(this.value,10);render();};
+el("styleSel").onchange=function(){state.style=this.value;render();};
+el("unisonBtn").onclick=function(){state.unison=!state.unison;render();};
+el("swapBtn").onclick=function(){state.swap=!state.swap;render();};
+el("gongBtn").onclick=function(){state.gong=!state.gong;render();};
+el("pokokBtn").onclick=function(){state.pokokLow=!state.pokokLow;render();};
+el("mutePolos").onclick=function(){state.muted.polos=!state.muted.polos;render();};
+el("muteSangsih").onclick=function(){state.muted.sangsih=!state.muted.sangsih;render();};
+el("randomBtn").onclick=function(){state.pokok=randomPokok(state.tuning,16);state.presetId=null;render();};
+el("clearBtn").onclick=function(){state.pokok=state.pokok.map(function(){return null;});state.presetId=null;render();};
+el("playBtn").onclick=function(){setPlaying(!state.playing);};
+el("tempo").oninput=function(){
+  state.bpm=parseInt(this.value,10);el("tempoVal").textContent=this.value;
+  if(state.playing)setPlaying(true);
+};
+render();
+
+window.__app={
+  TUNINGS:TUNINGS,PRESETS:PRESETS,BASE_HZ:BASE_HZ,state:state,
+  stepToCents:stepToCents,stepToFreq:stepToFreq,cipherLabel:cipherLabel,parsePokok:parsePokok,
+  combinedLine:combinedLine,generateKotekan:generateKotekan,analyzeInterlock:analyzeInterlock,
+  randomPokok:randomPokok,loadPreset:loadPreset,setTuning:setTuning,cyclePokok:cyclePokok,
+  currentGen:currentGen,setPlaying:setPlaying,stepMs:stepMs
+};
+</script>
+</body>
+</html>
